@@ -1,0 +1,8 @@
+{
+    "name": "clubvital/api",
+    "description": "ClubVital API",
+    "type": "project",
+    "require": {
+        "google/apiclient": "*"
+    }
+}

@@ -1,0 +1,785 @@
+
+CLUBVITAL – REQUERIMIENTO MAESTRO MVP (VERSIÓN EXTENDIDA – PARTE 1)
+
+SECCIONES INCLUIDAS:
+1. Visión general
+2. Alcance del MVP (Funciones 1–4)
+3. Roles y permisos (detalle ampliado)
+
+------------------------------------
+0. ESTRUCTURA DEL PROYECTO
+------------------------------------
+- Todo el backend (código PHP, rutas, tests, bootstrap, storage, configuraciones) vive dentro de la carpeta /api.
+- Todo el frontend (activos estáticos, Vue, Bootstrap, etc.) debe ubicarse dentro de /client.
+- El punto de entrada HTTP de la aplicación es index.php en la raíz, el cual carga el contenedor de /api.
+- El esquema de base de datos oficial se mantiene versionado en schema.sql (raíz del repositorio) y debe reflejar la estructura real usada por el backend.
+
+------------------------------------
+1. VISIÓN GENERAL
+------------------------------------
+ClubVital es una plataforma web que combina red social segmentada, herramientas básicas de bienestar emocional,
+comunidades temáticas y acceso ordenado a profesionales, con foco en reducir aislamiento, ansiedad y mejorar
+la calidad del bienestar cotidiano.
+
+Objetivo del MVP:
+- Crear un entorno seguro y moderado.
+- Permitir interacción social, desafíos de bienestar y soporte profesional básico.
+- Construir una base escalable y técnica sólida para nuevas funciones posteriores.
+
+------------------------------------
+2. ALCANCE DEL MVP – FUNCIONALIDADES 1 A 4 (AMPLIACIÓN)
+------------------------------------
+
+2.1 REGISTRO Y AUTENTICACIÓN
+- Registro por email con verificación mínima.
+- Roles iniciales: halfuser → potencial upgrade a fulluser/admin.
+- JWT emitido con: user_id, role, issued_at, expiration.
+- Recuperación de contraseña con token de un solo uso.
+
+2.2 PERFILES DE USUARIO
+- Perfil editable: bio, avatar, intereses (array de tags), rango etario.
+- Privacidad de mensajería: all / contacts / none.
+- Estado emocional auto-reportado: valor + comentario opcional.
+- Validación estricta de contenido permitido (texto corto sanitizado).
+
+2.3 COMUNIDADES
+- Comunidad tiene:
+  id, nombre, descripción, imagen, visibilidad, reglas básicas.
+- Tipos:
+  públicas (entrada libre), moderadas (requiere aprobación admin).
+- Moderación automática:
+  - Posts con demasiados reportes → ocultos provisionalmente.
+  - Notificación al admin.
+- Usuarios pueden:
+  unirse, dejar, recibir sugerencias basadas en intereses.
+
+2.4 PUBLICACIONES Y COMENTARIOS
+- Post estructurado: id, autor, comunidad, contenido, timestamp.
+- Comentarios anidados simples (no más de un nivel).
+- Reglas:
+  - Sanitización HTML.
+  - Límite para halfuser: máx. 3–5 publicaciones/día.
+- Reacciones básicas para fomentar interacción positiva.
+- Sistema de reportes: categoría + nota opcional.
+
+------------------------------------
+3. ROLES DE USUARIO – DETALLE EXPANDIDO
+------------------------------------
+
+ADMINISTRADOR
+- Control total del sistema.
+- Operaciones:
+  - Crear/editar/eliminar comunidades.
+  - Gestionar desafíos.
+  - Cambiar roles, bloquear cuentas.
+  - Acceso a panel de métricas básicas (número de usuarios activos,
+    comunidades más usadas, desafíos más completados).
+  - Procesar reportes de contenido.
+- Acceso total al backend y a rutas /admin.
+
+FULLUSER
+- Usuario estándar sin restricciones.
+- Puede crear posts ilimitados.
+- Puede mensajear 1:1 salvo bloqueo.
+- Puede unirse a todas las comunidades (públicas y moderadas).
+
+HALFUSER
+- Rol inicial y/o restringido.
+- Limitaciones:
+  - Solo comunidades públicas.
+  - Publicaciones limitadas/día.
+  - Sin iniciar chats privados (puede recibir de admin o profesional).
+  - Acceso limitado a ciertas vistas avanzadas.
+
+
+
+CLUBVITAL – REQUERIMIENTO MAESTRO MVP (VERSIÓN EXTENDIDA – PARTE 2)
+
+SECCIONES INCLUIDAS:
+4. Flujos del sistema
+5. Requerimientos no funcionales
+6. Arquitectura técnica (detalle ampliado)
+
+------------------------------------
+4. FLUJOS DEL SISTEMA (AMPLIADOS)
+------------------------------------
+
+4.1 REGISTRO
+- Validación email único.
+- Creación automática del perfil.
+- Asignación rol initial: halfuser.
+
+4.2 LOGIN & JWT
+- Validación por AuthService.
+- Firma HS256.
+- Expiración configurable (ej. 2h).
+- Refresh no incluido en MVP inicial.
+
+4.3 INTERACCIÓN EN COMUNIDADES
+- Usuario accede feed → API trae posts paginados.
+- Post create:
+  1. Controlador valida payload.
+  2. Llama a PostService.
+  3. Service valida permisos por rol.
+  4. Repository inserta en DB.
+- Comentarios siguen mismo pipeline.
+
+4.4 MENSAJERÍA
+- Iniciada solo por fulluser/admin.
+- Conversaciones cifradas en tránsito.
+- Lógica:
+  - Crear conversación si no existe.
+  - Mensajería persistida con timestamps.
+  - Halfuser no puede iniciar conversaciones.
+
+4.5 DESAFÍOS DE BIENESTAR
+- Usuario se une a un desafío:
+  - Se crea enrollment.
+  - Check-in diario: solo uno por día.
+- Métricas internas:
+  - rachas, días completados, participación global.
+
+------------------------------------
+5. REQUERIMIENTOS NO FUNCIONALES (AMPLIADOS)
+------------------------------------
+
+SEGURIDAD
+- Sanitización en backend y frontend.
+- Límite de tamaño de contenido.
+- Protección contra brute-force en login (rate limiting sencillo).
+
+ESCALABILIDAD
+- API stateless sin sesiones en PHP.
+- Paginar listados grandes: posts, comunidades, usuarios.
+
+MANTENIBILIDAD
+- Rigor en separación de capas.
+- Ningún controlador accede a PDO directamente.
+- Repositorios retornan DTOs o arrays normalizados.
+
+USABILIDAD
+- Componentes Vue simples (sin build).
+- Layout Bootstrap claro y responsivo.
+
+------------------------------------
+6. ARQUITECTURA TÉCNICA DETALLADA
+------------------------------------
+
+BACKEND
+- PHP 8.x + Apache.
+- Rutas manejadas por front controller.
+- Router simple (matcher por método + path).
+- Capa Domain contiene entidades puras.
+
+FRONTEND
+- Vue por CDN, modo script (no SPA compleja).
+- Bootstrap para layout.
+- fetch() para llamadas REST.
+- LocalStorage almacena JWT.
+
+BASE DE DATOS
+- Normalizada hasta 3FN.
+- Relaciones clave:
+  users (1:N) posts,
+  posts (1:N) comments,
+  communities (N:N) users,
+  challenges (N:N) users.
+
+
+
+CLUBVITAL – REQUERIMIENTO MAESTRO MVP (VERSIÓN EXTENDIDA – PARTE 3)
+
+SECCIONES INCLUIDAS:
+7. Modelo de datos completo
+8. API REST detallada
+9. Roadmap final
+
+------------------------------------
+7. MODELO DE DATOS COMPLETO (AMPLIADO)
+------------------------------------
+
+USERS
+- id, email, password_hash, role, created_at, updated_at, status.
+
+PROFILES
+- user_id, name, age_range, bio, avatar_url, interests, privacy_messages.
+
+COMMUNITIES
+- id, name, description, visibility, created_by, created_at.
+
+COMMUNITY_MEMBERS
+- community_id, user_id, status.
+
+POSTS
+- id, community_id, author_id, content, created_at, visibility_status.
+
+COMMENTS
+- id, post_id, author_id, content, created_at.
+
+REPORTS
+- id, reported_type, reported_id, reporter_id, reason, details, status.
+
+CHALLENGES
+- id, title, description, frequency, duration_days, status.
+
+CHALLENGE_ENROLLMENTS
+- id, challenge_id, user_id, joined_at.
+
+CHALLENGE_CHECKINS
+- id, enrollment_id, date, status.
+
+------------------------------------
+8. API REST DETALLADA
+------------------------------------
+
+AUTH
+- POST /api/auth/register
+- POST /api/auth/login
+- POST /api/auth/forgot-password
+- POST /api/auth/reset-password
+
+USERS
+- GET /api/me
+- PUT /api/me
+- GET /api/users/{id}
+
+COMMUNITIES
+- GET /api/communities
+- POST /api/communities
+- POST /api/communities/{id}/join
+- GET /api/communities/{id}/feed
+
+POSTS
+- POST /api/posts
+- GET /api/posts/{id}
+- POST /api/posts/{id}/comments
+- POST /api/posts/{id}/reactions
+- POST /api/posts/{id}/report
+
+CHALLENGES
+- GET /api/challenges
+- POST /api/challenges/{id}/join
+- POST /api/challenges/{id}/checkin
+- GET /api/challenges/{id}/progress
+
+ADMIN
+- GET /api/admin/users
+- PUT /api/admin/users/{id}/role
+- PUT /api/admin/users/{id}/block
+- GET /api/admin/reports
+- PUT /api/admin/reports/{id}
+- CRUD desafíos.
+
+------------------------------------
+9. ROADMAP FINAL (AMPLIADO)
+------------------------------------
+
+ITERACIÓN 1
+- Autenticación.
+- JWT.
+- Perfiles básicos.
+
+ITERACIÓN 2
+- Comunidades + feed.
+- Posts y comentarios.
+
+ITERACIÓN 3
+- Desafíos de bienestar.
+- Progreso diario.
+
+ITERACIÓN 4
+- Profesionales.
+- Panel admin.
+
+ITERACIÓN 5
+- Mensajería.
+- Refactor y optimización final.
+
+
+
+ESQUEMA DE REGISTROS Y VALIDACIÓN DE CUENTAS (CON VALIDACIÓN SOFT)
+
+1. Proveedor de correo transaccional (free tier permanente sugerido)
+El sistema de registro y alta de usuarios debe usar un servicio de email transaccional con plan gratuito permanente para el envío de:
+- Correos de verificación de cuenta.
+- Correos de recuperación de contraseña.
+- Notificaciones básicas de la cuenta (si se requiere).
+
+Proveedor sugerido para el MVP:
+- Brevo (ex Sendinblue).
+  - Ofrece un plan gratuito permanente con un volumen limitado de correos mensuales, suficiente para:
+    - Alta de usuarios.
+    - Verificación de email.
+    - Recupero de contraseña en escenarios de baja carga.
+  - Integración vía API HTTP usando API Key.
+  - Maneja reputación de IP, colas de entrega y métricas básicas, reduciendo la probabilidad de que los correos caigan en SPAM.
+
+Requisitos de integración:
+- La aplicación no debe enviar correos directamente con mail() del hosting como mecanismo principal en producción.
+- Debe existir una abstracción de envío de correo, por ejemplo:
+  - EmailSenderInterface
+  - Implementación concreta: BrevoEmailSender
+- La lógica de dominio y de aplicación nunca debe conocer detalles del proveedor; solo debe depender de la interfaz de envío.
+
+Ejemplo conceptual de integración (PHP, pseudocódigo simplificado):
+- Interfaz:
+  interface EmailSenderInterface {
+      public function send(string $to, string $subject, string $htmlBody, ?string $textBody = null): bool;
+  }
+
+- Implementación con Brevo (vía HTTP/REST):
+  class BrevoEmailSender implements EmailSenderInterface {
+      private string $apiKey;
+      private string $apiBaseUrl = "https://api.brevo.com/v3";
+
+      public function __construct(string $apiKey) {
+          $this->apiKey = $apiKey;
+      }
+
+      public function send(string $to, string $subject, string $htmlBody, ?string $textBody = null): bool {
+          // Construir payload para la API de Brevo
+          $payload = [
+              "sender" => ["email" => "no-reply@tu-dominio.com", "name" => "TuApp"],
+              "to" => [["email" => $to]],
+              "subject" => $subject,
+              "htmlContent" => $htmlBody,
+          ];
+          // Ejecutar request HTTP (curl) con header "api-key: {API_KEY}"
+          // Retornar true/false según respuesta.
+      }
+  }
+
+- Uso desde la capa de aplicación (pseudocódigo):
+  class UserRegistrationService {
+      public function __construct(
+          UserRepositoryInterface $users,
+          EmailVerificationTokenRepositoryInterface $tokens,
+          EmailSenderInterface $mailer
+      ) { /* ... */ }
+
+      public function register(string $email, string $password): User {
+          // Crear usuario con rol halfuser y estado de verificación pendiente.
+          // Generar token de verificación.
+          // Preparar link de verificación.
+          $verificationLink = "https://tuapp.com/verify-email?token=" . $token->value();
+          $subject = "Verifica tu cuenta";
+          $html = "<p>Haz clic en el siguiente enlace para verificar tu cuenta:</p>"
+                . "<p><a href="" . $verificationLink . "">Verificar cuenta</a></p>";
+          $this->mailer->send($email, $subject, $html);
+          return $user;
+      }
+  }
+
+
+2. Estados de verificación y roles de usuario
+Reglas globales:
+- Todos los usuarios recién registrados ingresan al sistema con rol inicial: halfuser.
+- La verificación fuerte de identidad habilita la promoción de rol a:
+  - fulluser
+  - administrator
+- Una cuenta es considerada "fuertemente verificada" si se cumple al menos una de las siguientes condiciones:
+  - Verificación por correo electrónico mediante token válido (email_verification_token).
+  - Verificación a través de un proveedor de identidad externo (Google, GitHub, GitLab), que confirma un email válido.
+
+Reglas de rol:
+- halfuser (por defecto):
+  - Rol asignado automáticamente a todo usuario nuevo, sin excepción.
+  - Tiene acceso restringido a funcionalidades críticas de la aplicación.
+- fulluser:
+  - Requiere verificación fuerte de cuenta previa.
+  - Puede acceder a la mayoría de las funcionalidades de la aplicación según reglas de negocio.
+- administrator:
+  - Requiere verificación fuerte de cuenta.
+  - Solo puede ser asignado mediante un flujo de administración (no automáticamente).
+  - Tiene privilegios elevados: gestión de usuarios, cambios de roles, administración de contenidos, etc.
+
+
+3. Validación “soft” y restricciones de uso
+Concepto:
+- La plataforma implementa una validación “soft”: no bloquea completamente la experiencia del usuario por no tener email verificado, pero limita las acciones más sensibles.
+
+Comportamiento para usuarios halfuser (no verificados o verificación incompleta):
+- Pueden:
+  - Autenticarse y navegar la mayoría de las pantallas informativas.
+  - Configurar ciertos datos de perfil básico.
+- No pueden (ejemplos de restricciones típicas):
+  - Ejecutar acciones irreversibles (publicar contenido visible por otros, confirmar transacciones sensibles, publicar en foros abiertos, etc.).
+  - Administrar otros usuarios o roles.
+  - Acceder a módulos avanzados o funciones premium.
+- El sistema debe mostrar recordatorios (banners o mensajes) invitando al usuario a verificar su cuenta para desbloquear todas las funcionalidades.
+
+Transición de halfuser a fulluser:
+- Se produce cuando:
+  - El usuario hace clic en un enlace de verificación enviado por correo, y el token es válido y no ha expirado, o
+  - El usuario se autentica correctamente a través de un proveedor social y el sistema registra que su email está verificado por dicho proveedor.
+- Al completarse la verificación fuerte, el rol puede:
+  - Promoverse automáticamente de halfuser a fulluser, o
+  - Quedar marcado como "verificado" y ser promovido mediante alguna lógica adicional de negocio o revisión manual administrativa.
+
+
+4. Flujos de alta y verificación por correo (implementación ejemplo)
+4.1. Registro estándar (email + password)
+Secuencia típica:
+- Paso 1: El usuario completa formulario de registro:
+  - Campos mínimos: email, password.
+- Paso 2: El backend:
+  - Valida el email y la contraseña.
+  - Crea un registro en la tabla users con rol = halfuser y flag is_email_verified = 0.
+  - Crea un registro en tabla email_verifications:
+    - user_id
+    - token (string aleatorio de alta entropía)
+    - expires_at (fecha/hora de expiración, por ejemplo, 24 horas)
+    - used (booleano, inicialmente false)
+  - Envía un correo de verificación usando EmailSenderInterface (implementación Brevo).
+- Paso 3: El usuario recibe un correo con un enlace:
+  - Ejemplo de URL: https://tuapp.com/verify-email?token={TOKEN}
+- Paso 4: Endpoint /verify-email:
+  - Recibe el token.
+  - Busca el token en email_verifications.
+  - Verifica:
+    - Que existe.
+    - Que no está expirado.
+    - Que used = false.
+  - Si es válido:
+    - Marca used = true.
+    - Marca en users.is_email_verified = 1 (o completa verified_at con timestamp actual).
+    - Si la política lo define, promover automáticamente el rol a fulluser si el usuario sigue siendo halfuser.
+  - Si no es válido: mostrar mensaje de error y ofrecer reenviar correo de verificación si corresponde.
+
+
+5. Flujos de alta y verificación social (validación soft con Google / GitHub / GitLab)
+5.1. Esquema general
+- La aplicación ofrece botones de login social, por ejemplo:
+  - "Continuar con Google"
+  - "Continuar con GitHub"
+  - "Continuar con GitLab"
+- Cada proveedor se integra mediante OAuth2 / OpenID Connect.
+- La validación del email se delega al proveedor externo, que entrega:
+  - Identificador único del usuario en el proveedor.
+  - Email del usuario.
+  - Bandera de email verificado (cuando aplique, como en Google).
+
+5.2. Flujo simplificado de login social (ejemplo con Google)
+- Paso 1: El usuario hace clic en "Continuar con Google".
+- Paso 2: El backend redirige al endpoint de Google OAuth2 con:
+  - client_id
+  - redirect_uri
+  - scope (p.ej. openid email profile)
+  - state (para CSRF)
+- Paso 3: El usuario autoriza en Google y la respuesta vuelve a redirect_uri con un code.
+- Paso 4: El backend intercambia el code por tokens en Google:
+  - access_token
+  - id_token (JWT con claims del usuario, incluyendo email y email_verified).
+- Paso 5: El backend valida la firma del id_token y extrae datos:
+  - sub (identificador único del usuario en Google)
+  - email
+  - email_verified (cuando esté disponible)
+- Paso 6: Lógica de aplicación:
+  - Si existe un usuario con ese email en la tabla users:
+    - Vincular o reutilizar su cuenta (actualizando, si corresponde, una tabla social_accounts).
+  - Si no existe:
+    - Crear un usuario nuevo con rol halfuser y marcar is_email_verified = 1 si email_verified = true.
+  - El usuario se considera "verificado fuerte" si el proveedor indica email_verified = true.
+  - Emitir un JWT de la aplicación con:
+    - user_id
+    - role (halfuser, fulluser, administrator)
+    - banderas de verificación necesarias.
+
+Ejemplo conceptual (pseudocódigo):
+- Tabla social_accounts:
+  - id
+  - user_id
+  - provider (google, github, gitlab)
+  - provider_user_id (sub, id externo)
+  - created_at
+
+- Servicio de autenticación social:
+  class SocialLoginService {
+      public function handleGoogleCallback(GoogleIdToken $idToken): User {
+          $email = $idToken->getEmail();
+          $emailVerified = $idToken->isEmailVerified();
+          $providerUserId = $idToken->getSubject();
+
+          $user = $this->userRepository->findByEmail($email);
+          if (!$user) {
+              $user = $this->userFactory->createHalfuser($email);
+          }
+
+          if ($emailVerified) {
+              $user->markEmailVerified();
+              // Política: promover de halfuser a fulluser si corresponde.
+          }
+
+          $this->socialAccountRepository->link($user->id(), "google", $providerUserId);
+
+          return $user;
+      }
+  }
+
+
+6. Reglas generales de promoción de rol
+- Ningún usuario puede recibir el rol administrator sin verificación fuerte de cuenta.
+- La transición de rol debe realizarse únicamente a través de servicios de aplicación dedicados, por ejemplo:
+  - UserRoleService::promoteToFullUser(User $user)
+  - UserRoleService::promoteToAdministrator(User $actingAdmin, User $targetUser)
+- Debe existir registro de auditoría mínimo:
+  - Quién cambió el rol.
+  - Cuándo lo cambió.
+  - Rol anterior y nuevo rol.
+
+Ejemplo conceptual (pseudocódigo):
+  class UserRoleService {
+      public function promoteToFullUser(User $user): void {
+          if (!$user->isEmailVerified()) {
+              throw new DomainException("No se puede promover a fulluser sin verificación fuerte.");
+          }
+          $user->setRole("fulluser");
+          $this->userRepository->save($user);
+          $this->auditLog->record("role_change", [
+              "user_id" => $user->id(),
+              "new_role" => "fulluser"
+          ]);
+      }
+
+      public function promoteToAdministrator(User $actingAdmin, User $targetUser): void {
+          if ($actingAdmin->role() !== "administrator") {
+              throw new DomainException("Solo un administrator puede promover a otro usuario a administrator.");
+          }
+          if (!$targetUser->isEmailVerified()) {
+              throw new DomainException("No se puede promover a administrator sin verificación fuerte.");
+          }
+          $targetUser->setRole("administrator");
+          $this->userRepository->save($targetUser);
+          $this->auditLog->record("role_change", [
+              "actor_id" => $actingAdmin->id(),
+              "target_id" => $targetUser->id(),
+              "new_role" => "administrator"
+          ]);
+      }
+  }
+
+
+Resumen
+- Se define un esquema compatible con un proveedor de correo transaccional con free tier permanente (sugerido: Brevo) para verificación de email y recuperación de contraseñas.
+- Todos los usuarios se crean inicialmente como halfuser, con validación “soft”: pueden operar parcialmente, pero no ejecutar acciones críticas ni acceder a funciones avanzadas.
+- La verificación fuerte se logra vía:
+  - token de verificación por correo, o
+  - login social con proveedor externo (Google, GitHub, GitLab) que certifique el email.
+- Solo las cuentas fuertemente verificadas pueden escalar a fulluser o administrator.
+- La lógica de promoción de rol y el consumo del proveedor de email se encapsulan en servicios de aplicación e infraestructura, manteniendo bajo acoplamiento y facilitando refactor futuros.
+
+
+
+AGREGADO AL REQUERIMIENTO: ENDPOINTS, DB, JWT Y VALORES NECESARIOS PARA IMPLEMENTACIÓN COMPLETA (CLUBVITAL PARTE 5)
+
+1. ENDPOINTS REST OBLIGATORIOS
+Estos endpoints forman la base del módulo de registro, autenticación, verificación por correo, validación soft y login social. Todos usan JSON y JWT Bearer.
+
+1.1 POST /api/auth/register
+Entrada:
+{
+  "email": "string",
+  "password": "string"
+}
+Respuesta (201):
+{
+  "user_id": int,
+  "role": "halfuser"
+}
+
+1.2 POST /api/auth/login
+Entrada:
+{
+  "email": "string",
+  "password": "string"
+}
+Respuesta (200):
+{
+  "token": "JWT_STRING",
+  "role": "halfuser|fulluser|administrator",
+  "email_verified": bool
+}
+
+1.3 POST /api/auth/resend-verification
+Entrada:
+{
+  "email": "string"
+}
+Respuesta:
+{
+  "status": "ok"
+}
+
+1.4 GET /api/auth/verify-email?token=XYZ
+Respuestas:
+200:
+{
+  "status": "verified",
+  "new_role": "fulluser" | "halfuser"
+}
+400 o 410:
+{
+  "error": "invalid_or_expired_token"
+}
+
+1.5 Login social: Google (modelo para otros proveedores)
+GET /api/auth/google/redirect  
+– Redirige a Google OAuth con client_id, redirect_uri y scopes.
+
+GET /api/auth/google/callback?code=XYZ  
+Respuesta:
+{
+  "token": "JWT_STRING",
+  "role": "halfuser|fulluser",
+  "email_verified": true
+}
+
+2. ESQUEMA DE BASE DE DATOS NECESARIO (MÍNIMO)
+El requerimiento define la estructura conceptual para que la capa de aplicación y dominio operen sin ambigüedades.
+
+2.1 Tabla users
+id  
+email  
+password_hash  
+role (halfuser|fulluser|administrator)  
+is_email_verified (0/1)  
+verified_at (datetime, nullable)  
+created_at  
+updated_at  
+
+2.2 Tabla email_verifications
+id  
+user_id  
+token  
+expires_at  
+used (0/1)  
+created_at  
+
+2.3 Tabla social_accounts
+id  
+user_id  
+provider (google|github|gitlab)  
+provider_user_id  
+created_at  
+
+2.4 Tabla audit_logs (mínima pero recomendada)
+id  
+actor_user_id  
+target_user_id  
+action  
+payload_json  
+created_at  
+
+3. DEFINICIÓN DEL JWT PARA TODA LA APLICACIÓN
+El JWT es obligatorio en todas las rutas protegidas bajo "Authorization: Bearer <token>".
+
+Algoritmo: HS256  
+Claims:
+sub: user_id  
+email: email del usuario  
+role: halfuser|fulluser|administrator  
+email_verified: bool  
+exp: timestamp UNIX de expiración  
+
+El backend debe generar y validar este token sin usar cookies ni sesiones. No se permite Set-Cookie en ningún caso.
+
+4. VALIDACIÓN SOFT + AUTORIZACIÓN POR ROLES
+Reglas centrales:
+
+4.1 halfuser
+- Estado inicial de todo usuario recién registrado.
+- Puede navegar la aplicación y consumir información básica.
+- No puede realizar acciones críticas ni acceder a módulos sensibles.
+- Debe recibir recordatorios para verificar su email.
+
+4.2 fulluser
+- Requiere verificación fuerte vía email o social login.
+- Accede a módulos de uso completo.
+
+4.3 administrator
+- Requiere verificación fuerte.
+- Solo puede ser otorgado mediante intervención administrativa o reglas estrictas.
+
+5. FUNCIONES CRÍTICAS SENSIBLES (VISIÓN PARA FRONT Y BACK)
+Para permitir que Codex genere implementaciones claras, el requerimiento define:
+
+- Endpoints o módulos marcados como “críticos” deben exigir:
+  - email_verified = true
+  - role = fulluser o administrator
+
+El backend debe proveer un middleware o guardia que:
+- Decodifique JWT.
+- Valide exp, firma, claims obligatorios.
+- Bloquee acciones críticas si role = halfuser o email_verified = false.
+
+Ejemplo conceptual de denegación:
+{
+  "error": "verification_required",
+  "message": "Tu cuenta no está verificada para realizar esta acción."
+}
+
+6. FRONTEND: COMPORTAMIENTO OBLIGATORIO PARA COHERENCIA DEL MVP
+Para asegurar que Codex genere HTML + JS coherente, se define:
+
+6.1 Al autenticar exitosamente:
+Guardar en localStorage:
+- token
+- role
+- email_verified
+
+6.2 Mostrar banner si:
+role === "halfuser" o email_verified === false
+
+Contenido sugerido:
+"Tu cuenta está sin verificar. Revisa tu correo o inicia sesión con Google."
+
+6.3 Botones o componentes con restricción:
+Todos los elementos con el atributo data-requires-fulluser="true" deben quedar deshabilitados o no visibles para halfuser.
+
+6.4 Acciones rápidas:
+- Botón “Reenviar verificación”: POST /api/auth/resend-verification
+- Botón “Continuar con Google”: redirige a /api/auth/google/redirect
+
+7. CONFIGURACIÓN DEL PROVEEDOR DE MAIL (BREVO)
+Para estandarizar el desarrollo:
+
+Variables de entorno:
+BREVO_API_KEY  
+BREVO_SENDER_EMAIL  
+BREVO_SENDER_NAME  
+
+Interfaz de envío:
+EmailSenderInterface
+
+Implementación:
+BrevoEmailSender
+
+Toda comunicación debe hacerse vía HTTP usando el header:
+api-key: {BREVO_API_KEY}
+
+El backend nunca debe llamar directamente mail() salvo en modo debug local.
+
+8. RESUMEN E INTENCIÓN PARA CODEX
+Con esta Parte 5 el requerimiento queda completamente determinístico:
+
+- Endpoints declarados con request/response claros.
+- Base de datos explícita.
+- JWT definido sin ambigüedades.
+- Reglas estrictas de autorización y validación soft.
+- Interacción frontend estandarizada.
+- Proveedor de email fijo y configurado.
+- Lógica para social login con callback estructurado.
+
+Codex ya puede generar:
+- Controladores
+- Servicios de dominio
+- Repositorios
+- DTOs
+- Middleware de JWT
+- Frontend básico
+- Implementación de Brevo
+- Lógica de Google OAuth
+- Flujo completo de halfuser → fulluser
+
+Este archivo forma parte del requerimiento integral ClubVital.
+

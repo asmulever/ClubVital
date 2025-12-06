@@ -1,0 +1,9 @@
+[core]
+	repositoryformatversion = 0
+	filemode = true
+	bare = true
+	ignorecase = true
+[remote "origin"]
+	url = https://github.com/php-fig/http-message.git
+	fetch = +refs/*:refs/*
+	mirror = true

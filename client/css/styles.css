@@ -1,0 +1,136 @@
+body {
+    background-color: #f7f9fc;
+    font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.login-page,
+.register-page {
+    min-height: 100vh;
+}
+
+.login-background {
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(circle at 20% 20%, rgba(255,255,255,0.2), transparent 50%),
+                radial-gradient(circle at 80% 0%, rgba(13,110,253,0.35), transparent 50%),
+                linear-gradient(135deg, #0d6efd, #5b2be0, #ff5fa2);
+    background-size: 200% 200%;
+    animation: auroraShift 18s ease-in-out infinite alternate;
+    z-index: -2;
+}
+
+.login-background::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(3,7,18,0.65), rgba(15,23,42,0.4));
+}
+
+.login-layout {
+    position: relative;
+    z-index: 1;
+}
+
+.marketing-copy {
+    max-width: 560px;
+}
+
+.hero-label {
+    display: inline-block;
+    font-size: 1.05rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 0.65rem 1.75rem;
+    border-radius: 999px;
+    font-weight: 700;
+}
+
+.marketing-list {
+    list-style: none;
+    padding-left: 0;
+    margin-bottom: 0;
+}
+
+.marketing-list li {
+    position: relative;
+    padding-left: 2rem;
+    margin-bottom: 0.75rem;
+    font-size: 1.05rem;
+}
+
+.marketing-list li::before {
+    content: '✦';
+    position: absolute;
+    left: 0;
+    color: #ffe066;
+}
+
+.login-card {
+    border: none;
+    backdrop-filter: blur(10px);
+    background: rgba(255, 255, 255, 0.95);
+    border-radius: 1.5rem;
+    padding: 1.5rem;
+}
+
+.register-wrapper {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(120deg, #f8fbff, #e0edff);
+    padding: 2rem 1rem;
+}
+
+.register-card {
+    background: #fff;
+    border-radius: 1.5rem;
+    max-width: 420px;
+    width: 100%;
+    padding: 2.5rem;
+}
+
+.back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    text-decoration: none;
+    color: #0d6efd;
+    font-weight: 600;
+    margin-bottom: 1.5rem;
+}
+
+.link-register {
+    color: #0d6efd;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.link-register:hover,
+.back-link:hover {
+    text-decoration: underline;
+}
+
+.toast.success,
+.alert-success {
+    background-color: #28a745;
+    color: #fff;
+}
+
+.toast.error,
+.alert-error {
+    background-color: #dc3545;
+    color: #fff;
+}
+
+.toast.info,
+.alert-info {
+    background-color: #0d6efd;
+    color: #fff;
+}
+
+@keyframes auroraShift {
+    0% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+}
